@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Studio Nails • Agenda</title>
+  <title>Gisele Marçal • Agenda</title>
   <!-- Configurações para virar App no iPhone -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Studio Nails" />
+  <meta name="apple-mobile-web-app-title" content="Gisele Marçal" />
   <meta name="theme-color" content="#be185d" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
@@ -20,7 +20,7 @@
   <!-- TELA DE PIN -->
   <div id="tela-pin" class="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center p-6">
     <div class="w-16 h-16 rounded-2xl bg-pink-600 text-white flex items-center justify-center text-3xl font-bold mb-4 shadow-lg">💅</div>
-    <h1 class="text-2xl font-bold text-slate-900">Studio Nails</h1>
+    <h1 class="text-2xl font-bold text-slate-900">Gisele Marçal</h1>
     <p class="text-sm text-slate-500 mt-1 mb-6 text-center">Digite o PIN de 4 dígitos para acessar a agenda</p>
     <input id="input-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••"
       class="w-44 text-center text-3xl tracking-widest border-2 border-slate-200 rounded-xl py-3 focus:border-pink-600 focus:outline-none" />
@@ -34,7 +34,7 @@
   <!-- CABEÇALHO -->
   <header class="bg-white border-b border-pink-100 sticky top-0 z-30 px-4 py-3 flex items-center justify-between">
     <div>
-      <h1 class="text-lg font-bold text-pink-700 leading-tight">Studio Nails</h1>
+      <h1 class="text-lg font-bold text-pink-700 leading-tight">Gisele Marçal</h1>
       <p id="status-sync" class="text-xs text-slate-400">Sincronizado</p>
     </div>
     <button onclick="carregarTudo()" class="text-xs bg-pink-50 text-pink-700 px-3 py-1.5 rounded-lg font-medium active:scale-95">
@@ -99,6 +99,15 @@
         <h3 class="font-semibold text-sm text-slate-700">Por forma de pagamento</h3>
         <div id="fin-formas" class="space-y-2 text-sm"></div>
       </div>
+
+      <!-- PAGAMENTOS FIADO (PENDENTES) -->
+      <div class="bg-white p-4 rounded-2xl border border-amber-200 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-semibold text-sm text-amber-800">Pagamentos Fiado (Pendentes)</h3>
+          <span id="fin-fiado-total" class="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded-md">R$ 0,00</span>
+        </div>
+        <div id="fin-fiado-lista" class="space-y-2 text-sm"></div>
+      </div>
     </section>
 
   </main>
@@ -119,7 +128,6 @@
   </div>
 
 <script>
-  // >>> COLE AQUI A URL DO SEU GOOGLE APPS SCRIPT (Passo 1) <<<
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxEAlJpHWHgcQp3TBeEaM-aBp3aB4Ibw26-QAc9RT623-ISWlTZIDDvNvGTcLmuvToz/exec";
 
   let pinAtual = localStorage.getItem("studio_pin") || "";
@@ -252,24 +260,33 @@
 
     el.innerHTML = lista.map(a => {
       const pago = a.status === "Pago";
+      const fiado = a.status === "Fiado";
       const fone = String(a.clienteTelefone || "").replace(/\D/g, "");
       const dataBR = data.split("-").reverse().join("/");
       const msg = encodeURIComponent(`Olá ${a.clienteNome}! Passando para confirmar seu horário de ${a.servicoNome} no dia ${dataBR} às ${a.horaInicio}. Posso confirmar?`);
+      const cardBorder = pago ? "border-emerald-200 bg-emerald-50/30" : (fiado ? "border-amber-300 bg-amber-50/40" : "border-pink-100");
+      const badgeColor = pago ? "bg-emerald-100 text-emerald-700" : (fiado ? "bg-amber-100 text-amber-800" : "bg-pink-100 text-pink-700");
+
       return `
-        <div class="bg-white p-4 rounded-2xl shadow-sm border ${pago ? "border-emerald-200 bg-emerald-50/30" : "border-pink-100"} space-y-2">
+        <div class="bg-white p-4 rounded-2xl shadow-sm border ${cardBorder} space-y-2">
           <div class="flex justify-between items-start">
             <div>
-              <span class="text-xs font-bold px-2 py-0.5 rounded-md ${pago ? "bg-emerald-100 text-emerald-700" : "bg-pink-100 text-pink-700"}">${a.horaInicio} - ${a.horaFim}</span>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md ${badgeColor}">${a.horaInicio} - ${a.horaFim}</span>
               <h3 class="font-bold text-slate-800 mt-1">${a.clienteNome}</h3>
               <p class="text-sm text-slate-500">${a.servicoNome} • ${formatarMoeda(a.valor)}</p>
             </div>
-            <button onclick="excluirAgendamento('${a.id}')" class="text-slate-300 hover:text-red-500 text-sm">✕</button>
+            <div class="flex items-center gap-3">
+              <button onclick="abrirModalAgendamento('${a.id}')" title="Editar agendamento" class="text-slate-400 hover:text-pink-600 text-sm">✏️</button>
+              <button onclick="excluirAgendamento('${a.id}')" title="Excluir agendamento" class="text-slate-300 hover:text-red-500 text-sm">✕</button>
+            </div>
           </div>
           <div class="flex gap-2 pt-2 border-t border-slate-100">
             ${fone ? `<a href="https://wa.me/55${fone}?text=${msg}" target="_blank" class="flex-1 text-center text-xs font-semibold py-2 rounded-lg bg-green-50 text-green-700">WhatsApp</a>` : ""}
             ${pago
               ? `<span class="flex-1 text-center text-xs font-semibold py-2 rounded-lg bg-emerald-100 text-emerald-700">✓ Pago (${a.formaPagamento})</span>`
-              : `<button onclick="abrirModalPagamento('${a.id}')" class="flex-1 text-xs font-semibold py-2 rounded-lg bg-pink-600 text-white">Concluir / Pago</button>`
+              : (fiado
+                  ? `<button onclick="abrirModalPagamento('${a.id}', true)" class="flex-1 text-xs font-semibold py-2 rounded-lg bg-amber-500 text-white">Fiado • Dar Baixa</button>`
+                  : `<button onclick="abrirModalPagamento('${a.id}', false)" class="flex-1 text-xs font-semibold py-2 rounded-lg bg-pink-600 text-white">Concluir / Pago</button>`)
             }
           </div>
         </div>
@@ -277,70 +294,96 @@
     }).join("");
   }
 
-  function abrirModalAgendamento() {
+  function abrirModalAgendamento(editId = null) {
     if (!estado.clientes.length || !estado.servicos.length) {
       alert("Cadastre pelo menos 1 Cliente e 1 Serviço antes de agendar.");
       return;
     }
-    const dataAtual = document.getElementById("filtro-data").value;
+    const item = editId ? estado.agendamentos.find(a => String(a.id) === String(editId)) : null;
+    const dataPadrao = item ? String(item.data).split("T")[0] : document.getElementById("filtro-data").value;
+    const horaPadrao = item ? item.horaInicio : "09:00";
+
     abrirModal(`
-      <h2 class="font-bold text-lg">Novo Agendamento</h2>
+      <h2 class="font-bold text-lg">${item ? "Editar Agendamento" : "Novo Agendamento"}</h2>
       <div class="space-y-3 text-sm">
-        <div><label class="block text-xs text-slate-500 mb-1">Data</label><input id="ag-data" type="date" value="${dataAtual}" class="w-full border rounded-xl p-2.5"></div>
-        <div><label class="block text-xs text-slate-500 mb-1">Hora de início</label><input id="ag-hora" type="time" value="09:00" class="w-full border rounded-xl p-2.5"></div>
+        <div><label class="block text-xs text-slate-500 mb-1">Data</label><input id="ag-data" type="date" value="${dataPadrao}" class="w-full border rounded-xl p-2.5"></div>
+        <div><label class="block text-xs text-slate-500 mb-1">Hora de início</label><input id="ag-hora" type="time" value="${horaPadrao}" class="w-full border rounded-xl p-2.5"></div>
         <div><label class="block text-xs text-slate-500 mb-1">Cliente</label>
           <select id="ag-cliente" class="w-full border rounded-xl p-2.5">
-            ${estado.clientes.map(c => `<option value="${c.id}">${c.nome}</option>`).join("")}
+            ${estado.clientes.map(c => `<option value="${c.id}" ${item && String(item.clienteId) === String(c.id) ? "selected" : ""}>${c.nome}</option>`).join("")}
           </select>
         </div>
         <div><label class="block text-xs text-slate-500 mb-1">Serviço</label>
           <select id="ag-servico" class="w-full border rounded-xl p-2.5">
-            ${estado.servicos.map(s => `<option value="${s.id}">${s.nome} (${s.duracao} min - ${formatarMoeda(s.valor)})</option>`).join("")}
+            ${estado.servicos.map(s => `<option value="${s.id}" ${item && String(item.servicoId) === String(s.id) ? "selected" : ""}>${s.nome} (${s.duracao} min - ${formatarMoeda(s.valor)})</option>`).join("")}
           </select>
         </div>
       </div>
       <div class="flex gap-2 pt-2">
         <button onclick="fecharModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 font-semibold text-sm">Cancelar</button>
-        <button onclick="salvarAgendamento()" class="flex-1 py-2.5 rounded-xl bg-pink-600 text-white font-semibold text-sm">Salvar</button>
+        <button onclick="salvarAgendamento(${editId ? `'${editId}'` : "null"})" class="flex-1 py-2.5 rounded-xl bg-pink-600 text-white font-semibold text-sm">Salvar</button>
       </div>
     `);
   }
 
-  async function salvarAgendamento() {
+  async function salvarAgendamento(editId = null) {
     const data = document.getElementById("ag-data").value;
     const horaInicio = document.getElementById("ag-hora").value;
     const cliente = estado.clientes.find(c => String(c.id) === document.getElementById("ag-cliente").value);
     const servico = estado.servicos.find(s => String(s.id) === document.getElementById("ag-servico").value);
     const horaFim = somarMinutos(horaInicio, servico.duracao);
 
-    // Verifica conflito de horário
+    // Verifica conflito de horário (ignorando o próprio item em edição)
     const conflito = estado.agendamentos.find(a =>
-      String(a.data).startsWith(data) && (horaInicio < a.horaFim && horaFim > a.horaInicio)
+      String(a.id) !== String(editId) &&
+      String(a.data).startsWith(data) &&
+      (horaInicio < a.horaFim && horaFim > a.horaInicio)
     );
-    if (conflito && !confirm(`Atenção: já existe "${conflito.clienteNome}" das ${conflito.horaInicio} às ${conflito.horaFim}. Deseja agendar mesmo assim?`)) {
+    if (conflito && !confirm(`Atenção: já existe "${conflito.clienteNome}" das ${conflito.horaInicio} às ${conflito.horaFim}. Deseja salvar mesmo assim?`)) {
       return;
     }
 
-    estado.agendamentos.push({
-      id: Date.now().toString(),
-      data, horaInicio, horaFim,
-      clienteId: cliente.id, clienteNome: cliente.nome, clienteTelefone: cliente.telefone,
-      servicoId: servico.id, servicoNome: servico.nome, duracao: servico.duracao, valor: servico.valor,
-      status: "Agendado", formaPagamento: ""
-    });
+    if (editId) {
+      const idx = estado.agendamentos.findIndex(a => String(a.id) === String(editId));
+      if (idx !== -1) {
+        estado.agendamentos[idx] = {
+          ...estado.agendamentos[idx],
+          data, horaInicio, horaFim,
+          clienteId: cliente.id, clienteNome: cliente.nome, clienteTelefone: cliente.telefone,
+          servicoId: servico.id, servicoNome: servico.nome, duracao: servico.duracao, valor: servico.valor
+        };
+      }
+    } else {
+      estado.agendamentos.push({
+        id: Date.now().toString(),
+        data, horaInicio, horaFim,
+        clienteId: cliente.id, clienteNome: cliente.nome, clienteTelefone: cliente.telefone,
+        servicoId: servico.id, servicoNome: servico.nome, duracao: servico.duracao, valor: servico.valor,
+        status: "Agendado", formaPagamento: ""
+      });
+    }
+
     fecharModal();
-    renderAgenda();
+    renderTudo();
     await salvarAba("Agendamentos", estado.agendamentos);
   }
 
-  function abrirModalPagamento(id) {
+  function abrirModalPagamento(id, apenasQuitacao = false) {
+    const formas = apenasQuitacao
+      ? ["Pix", "Dinheiro", "Cartão de Crédito", "Cartão de Débito"]
+      : ["Pix", "Dinheiro", "Cartão de Crédito", "Cartão de Débito", "Fiado"];
+
     abrirModal(`
-      <h2 class="font-bold text-lg">Confirmar Pagamento</h2>
-      <p class="text-sm text-slate-500">Como a cliente realizou o pagamento?</p>
+      <h2 class="font-bold text-lg">${apenasQuitacao ? "Quitar Pagamento Fiado" : "Confirmar Pagamento"}</h2>
+      <p class="text-sm text-slate-500">${apenasQuitacao ? "Escolha a forma em que a cliente pagou:" : "Como a cliente realizou o pagamento?"}</p>
       <div class="grid grid-cols-1 gap-2">
-        ${["Pix", "Dinheiro", "Cartão de Crédito", "Cartão de Débito"].map(f => `
-          <button onclick="concluirPagamento('${id}', '${f}')" class="w-full py-3 rounded-xl border border-pink-200 font-semibold text-slate-700 hover:bg-pink-50">${f}</button>
-        `).join("")}
+        ${formas.map(f => {
+          const isFiado = f === "Fiado";
+          const estilo = isFiado
+            ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+            : "border-pink-200 text-slate-700 hover:bg-pink-50";
+          return `<button onclick="concluirPagamento('${id}', '${f}')" class="w-full py-3 rounded-xl border font-semibold ${estilo}">${f}</button>`;
+        }).join("")}
       </div>
       <button onclick="fecharModal()" class="w-full py-2.5 rounded-xl bg-slate-100 font-semibold text-sm">Cancelar</button>
     `);
@@ -349,18 +392,23 @@
   async function concluirPagamento(id, forma) {
     const item = estado.agendamentos.find(a => String(a.id) === String(id));
     if (item) {
-      item.status = "Pago";
-      item.formaPagamento = forma;
+      if (forma === "Fiado") {
+        item.status = "Fiado";
+        item.formaPagamento = "Fiado";
+      } else {
+        item.status = "Pago";
+        item.formaPagamento = forma;
+      }
     }
     fecharModal();
-    renderAgenda();
+    renderTudo();
     await salvarAba("Agendamentos", estado.agendamentos);
   }
 
   async function excluirAgendamento(id) {
     if (!confirm("Remover este agendamento?")) return;
     estado.agendamentos = estado.agendamentos.filter(a => String(a.id) !== String(id));
-    renderAgenda();
+    renderTudo();
     await salvarAba("Agendamentos", estado.agendamentos);
   }
 
@@ -513,6 +561,32 @@
     elFormas.innerHTML = chaves.length
       ? chaves.map(f => `<div class="flex justify-between"><span>${f}</span><span class="font-bold">${formatarMoeda(porForma[f])}</span></div>`).join("")
       : `<p class="text-slate-400 text-xs">Nenhum pagamento registrado neste período.</p>`;
+
+    // Listagem geral de TODOS os Fiados pendentes (independente do filtro de data)
+    const fiados = estado.agendamentos
+      .filter(a => a.status === "Fiado")
+      .sort((a, b) => String(a.data).localeCompare(String(b.data)));
+
+    const totalFiado = fiados.reduce((acc, a) => acc + Number(a.valor || 0), 0);
+    document.getElementById("fin-fiado-total").textContent = formatarMoeda(totalFiado);
+
+    const elFiados = document.getElementById("fin-fiado-lista");
+    elFiados.innerHTML = fiados.length
+      ? fiados.map(a => {
+          const dataBR = String(a.data).split("T")[0].split("-").reverse().join("/");
+          return `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-100">
+              <div>
+                <p class="font-bold text-slate-800 text-sm">${a.clienteNome}</p>
+                <p class="text-xs text-slate-500">${dataBR} • ${a.servicoNome} • ${formatarMoeda(a.valor)}</p>
+              </div>
+              <button onclick="abrirModalPagamento('${a.id}', true)" class="shrink-0 text-xs font-semibold px-3 py-2 rounded-lg bg-emerald-600 text-white active:scale-95">
+                Marcar Pago
+              </button>
+            </div>
+          `;
+        }).join("")
+      : `<p class="text-slate-400 text-xs">Nenhum pagamento fiado pendente.</p>`;
   }
 </script>
 </body>
