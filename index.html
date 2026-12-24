@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Studio Nails • Agenda</title>
+  <!-- Configurações para virar App no iPhone -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Studio Nails" />
+  <meta name="theme-color" content="#be185d" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 16px); }
+  </style>
+</head>
+<body class="bg-rose-50/40 text-slate-800 min-h-screen pb-24">
+
+  <!-- TELA DE PIN -->
+  <div id="tela-pin" class="fixed inset-0 bg-white z-50 flex flex-col items-center justify-center p-6">
+    <div class="w-16 h-16 rounded-2xl bg-pink-600 text-white flex items-center justify-center text-3xl font-bold mb-4 shadow-lg">💅</div>
+    <h1 class="text-2xl font-bold text-slate-900">Studio Nails</h1>
+    <p class="text-sm text-slate-500 mt-1 mb-6 text-center">Digite o PIN de 4 dígitos para acessar a agenda</p>
+    <input id="input-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••"
+      class="w-44 text-center text-3xl tracking-widest border-2 border-slate-200 rounded-xl py-3 focus:border-pink-600 focus:outline-none" />
+    <p id="erro-pin" class="text-red-500 text-sm mt-2 hidden">PIN incorreto ou erro de conexão.</p>
+    <button onclick="entrarComPin()" id="btn-entrar"
+      class="mt-5 w-44 bg-pink-600 text-white font-semibold py-3 rounded-xl shadow active:scale-95 transition">
+      Entrar
+    </button>
+  </div>
+
+  <!-- CABEÇALHO -->
+  <header class="bg-white border-b border-pink-100 sticky top-0 z-30 px-4 py-3 flex items-center justify-between">
+    <div>
+      <h1 class="text-lg font-bold text-pink-700 leading-tight">Studio Nails</h1>
+      <p id="status-sync" class="text-xs text-slate-400">Sincronizado</p>
+    </div>
+    <button onclick="carregarTudo()" class="text-xs bg-pink-50 text-pink-700 px-3 py-1.5 rounded-lg font-medium active:scale-95">
+      ↻ Atualizar
+    </button>
+  </header>
+
+  <!-- CONTEÚDO DAS ABAS -->
+  <main class="max-w-lg mx-auto p-4">
+
+    <!-- ABA 1: AGENDA -->
+    <section id="aba-agenda" class="space-y-4">
+      <div class="bg-white p-3 rounded-2xl shadow-sm border border-pink-100 flex items-center justify-between gap-2">
+        <button onclick="mudarDia(-1)" class="px-3 py-2 bg-slate-100 rounded-xl font-bold">‹</button>
+        <input type="date" id="filtro-data" onchange="renderAgenda()" class="font-semibold text-slate-800 bg-transparent text-center focus:outline-none" />
+        <button onclick="mudarDia(1)" class="px-3 py-2 bg-slate-100 rounded-xl font-bold">›</button>
+      </div>
+
+      <button onclick="abrirModalAgendamento()" class="w-full bg-pink-600 text-white font-semibold py-3 rounded-xl shadow active:scale-95 transition">
+        + Novo Agendamento
+      </button>
+
+      <div id="lista-agenda" class="space-y-3"></div>
+    </section>
+
+    <!-- ABA 2: SERVIÇOS -->
+    <section id="aba-servicos" class="space-y-4 hidden">
+      <button onclick="abrirModalServico()" class="w-full bg-pink-600 text-white font-semibold py-3 rounded-xl shadow active:scale-95">
+        + Novo Serviço
+      </button>
+      <div id="lista-servicos" class="space-y-2"></div>
+    </section>
+
+    <!-- ABA 3: CLIENTES -->
+    <section id="aba-clientes" class="space-y-4 hidden">
+      <input id="busca-cliente" oninput="renderClientes()" placeholder="Buscar cliente por nome ou WhatsApp..."
+        class="w-full bg-white border border-pink-100 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-pink-500" />
+      <button onclick="abrirModalCliente()" class="w-full bg-pink-600 text-white font-semibold py-3 rounded-xl shadow active:scale-95">
+        + Nova Cliente
+      </button>
+      <div id="lista-clientes" class="space-y-2"></div>
+    </section>
+
+    <!-- ABA 4: FINANCEIRO -->
+    <section id="aba-financeiro" class="space-y-4 hidden">
+      <div class="grid grid-cols-3 gap-2 bg-white p-1.5 rounded-xl border border-pink-100">
+        <button onclick="setPeriodoFin('hoje')" id="fin-hoje" class="py-2 rounded-lg text-sm font-semibold bg-pink-600 text-white">Hoje</button>
+        <button onclick="setPeriodoFin('semana')" id="fin-semana" class="py-2 rounded-lg text-sm font-semibold text-slate-600">Semana</button>
+        <button onclick="setPeriodoFin('mes')" id="fin-mes" class="py-2 rounded-lg text-sm font-semibold text-slate-600">Mês</button>
+      </div>
+
+      <div class="bg-gradient-to-br from-pink-600 to-rose-500 text-white p-5 rounded-2xl shadow">
+        <p class="text-xs uppercase tracking-wider opacity-80">Total Faturado</p>
+        <p id="fin-total" class="text-3xl font-bold mt-1">R$ 0,00</p>
+        <div class="flex gap-4 mt-3 text-xs opacity-90">
+          <span id="fin-qtd">0 atendimentos</span>
+          <span id="fin-ticket">Ticket médio: R$ 0,00</span>
+        </div>
+      </div>
+
+      <div class="bg-white p-4 rounded-2xl border border-pink-100 space-y-3">
+        <h3 class="font-semibold text-sm text-slate-700">Por forma de pagamento</h3>
+        <div id="fin-formas" class="space-y-2 text-sm"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- NAVEGAÇÃO INFERIOR -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-pink-100 safe-bottom z-30">
+    <div class="max-w-lg mx-auto grid grid-cols-4 text-xs font-medium">
+      <button onclick="trocarAba('agenda')" id="nav-agenda" class="py-3 flex flex-col items-center text-pink-600"><span>📅</span>Agenda</button>
+      <button onclick="trocarAba('servicos')" id="nav-servicos" class="py-3 flex flex-col items-center text-slate-400"><span>💅</span>Serviços</button>
+      <button onclick="trocarAba('clientes')" id="nav-clientes" class="py-3 flex flex-col items-center text-slate-400"><span>👩</span>Clientes</button>
+      <button onclick="trocarAba('financeiro')" id="nav-financeiro" class="py-3 flex flex-col items-center text-slate-400"><span>💰</span>Financeiro</button>
+    </div>
+  </nav>
+
+  <!-- MODAL GENÉRICO -->
+  <div id="modal-bg" class="fixed inset-0 bg-black/50 z-40 hidden items-end sm:items-center justify-center p-4">
+    <div id="modal-conteudo" class="bg-white w-full max-w-md rounded-2xl p-5 space-y-4 max-h-[90vh] overflow-y-auto"></div>
+  </div>
+
+<script>
+  // >>> COLE AQUI A URL DO SEU GOOGLE APPS SCRIPT (Passo 1) <<<
+  const SCRIPT_URL = https://script.google.com/macros/s/AKfycbxEAlJpHWHgcQp3TBeEaM-aBp3aB4Ibw26-QAc9RT623-ISWlTZIDDvNvGTcLmuvToz/exec;
+
+  let pinAtual = localStorage.getItem("studio_pin") || "";
+  let periodoFin = "hoje";
+  let estado = { agendamentos: [], servicos: [], clientes: [], config: [] };
+
+  const hojeISO = () => {
+    const d = new Date();
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split("T")[0];
+  };
+
+  document.getElementById("filtro-data").value = hojeISO();
+
+  if (pinAtual) {
+    document.getElementById("tela-pin").classList.add("hidden");
+    carregarTudo();
+  }
+
+  async function entrarComPin() {
+    const pin = document.getElementById("input-pin").value.trim();
+    if (pin.length !== 4) return;
+    document.getElementById("btn-entrar").textContent = "Verificando...";
+    document.getElementById("erro-pin").classList.add("hidden");
+    pinAtual = pin;
+    const ok = await carregarTudo();
+    document.getElementById("btn-entrar").textContent = "Entrar";
+    if (ok) {
+      localStorage.setItem("studio_pin", pin);
+      document.getElementById("tela-pin").classList.add("hidden");
+    } else {
+      pinAtual = "";
+      document.getElementById("erro-pin").classList.remove("hidden");
+    }
+  }
+
+  function setStatus(txt) {
+    document.getElementById("status-sync").textContent = txt;
+  }
+
+  async function carregarTudo() {
+    setStatus("Carregando da planilha...");
+    try {
+      const res = await fetch(`${SCRIPT_URL}?pin=${encodeURIComponent(pinAtual)}`);
+      const json = await res.json();
+      if (!json.ok) {
+        setStatus("Erro de autenticação");
+        return false;
+      }
+      estado = json.dados;
+      setStatus("Sincronizado • " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+      renderTudo();
+      return true;
+    } catch (e) {
+      setStatus("Sem conexão");
+      return false;
+    }
+  }
+
+  async function salvarAba(nomeAba, registros) {
+    setStatus("Salvando...");
+    try {
+      await fetch(SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ pin: pinAtual, aba: nomeAba, registros })
+      });
+      setStatus("Salvo • " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }));
+    } catch (e) {
+      setStatus("Erro ao salvar");
+      alert("Não foi possível salvar na planilha. Verifique a internet.");
+    }
+  }
+
+  function renderTudo() {
+    renderAgenda();
+    renderServicos();
+    renderClientes();
+    renderFinanceiro();
+  }
+
+  function trocarAba(aba) {
+    ["agenda", "servicos", "clientes", "financeiro"].forEach(id => {
+      document.getElementById("aba-" + id).classList.toggle("hidden", id !== aba);
+      const nav = document.getElementById("nav-" + id);
+      nav.classList.toggle("text-pink-600", id === aba);
+      nav.classList.toggle("text-slate-400", id !== aba);
+    });
+    if (aba === "financeiro") renderFinanceiro();
+  }
+
+  // --- UTILITÁRIOS ---
+  const formatarMoeda = v => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const somarMinutos = (hora, min) => {
+    const [h, m] = hora.split(":").map(Number);
+    const total = h * 60 + m + Number(min);
+    const nh = String(Math.floor(total / 60) % 24).padStart(2, "0");
+    const nm = String(total % 60).padStart(2, "0");
+    return `${nh}:${nm}`;
+  };
+  const abrirModal = html => {
+    document.getElementById("modal-conteudo").innerHTML = html;
+    document.getElementById("modal-bg").classList.remove("hidden");
+    document.getElementById("modal-bg").classList.add("flex");
+  };
+  const fecharModal = () => {
+    document.getElementById("modal-bg").classList.add("hidden");
+    document.getElementById("modal-bg").classList.remove("flex");
+  };
+
+  // --- AGENDA ---
+  function mudarDia(delta) {
+    const input = document.getElementById("filtro-data");
+    const d = new Date(input.value + "T12:00:00");
+    d.setDate(d.getDate() + delta);
+    input.value = d.toISOString().split("T")[0];
+    renderAgenda();
+  }
+
+  function renderAgenda() {
+    const data = document.getElementById("filtro-data").value;
+    const lista = estado.agendamentos
+      .filter(a => String(a.data).startsWith(data))
+      .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio));
+
+    const el = document.getElementById("lista-agenda");
+    if (!lista.length) {
+      el.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm bg-white rounded-2xl border border-pink-100">Nenhum horário marcado para este dia.</div>`;
+      return;
+    }
+
+    el.innerHTML = lista.map(a => {
+      const pago = a.status === "Pago";
+      const fone = String(a.clienteTelefone || "").replace(/\D/g, "");
+      const dataBR = data.split("-").reverse().join("/");
+      const msg = encodeURIComponent(`Olá ${a.clienteNome}! Passando para confirmar seu horário de ${a.servicoNome} no dia ${dataBR} às ${a.horaInicio}. Posso confirmar?`);
+      return `
+        <div class="bg-white p-4 rounded-2xl shadow-sm border ${pago ? "border-emerald-200 bg-emerald-50/30" : "border-pink-100"} space-y-2">
+          <div class="flex justify-between items-start">
+            <div>
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md ${pago ? "bg-emerald-100 text-emerald-700" : "bg-pink-100 text-pink-700"}">${a.horaInicio} - ${a.horaFim}</span>
+              <h3 class="font-bold text-slate-800 mt-1">${a.clienteNome}</h3>
+              <p class="text-sm text-slate-500">${a.servicoNome} • ${formatarMoeda(a.valor)}</p>
+            </div>
+            <button onclick="excluirAgendamento('${a.id}')" class="text-slate-300 hover:text-red-500 text-sm">✕</button>
+          </div>
+          <div class="flex gap-2 pt-2 border-t border-slate-100">
+            ${fone ? `<a href="https://wa.me/55${fone}?text=${msg}" target="_blank" class="flex-1 text-center text-xs font-semibold py-2 rounded-lg bg-green-50 text-green-700">WhatsApp</a>` : ""}
+            ${pago
+              ? `<span class="flex-1 text-center text-xs font-semibold py-2 rounded-lg bg-emerald-100 text-emerald-700">✓ Pago (${a.formaPagamento})</span>`
+              : `<button onclick="abrirModalPagamento('${a.id}')" class="flex-1 text-xs font-semibold py-2 rounded-lg bg-pink-600 text-white">Concluir / Pago</button>`
+            }
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function abrirModalAgendamento() {
+    if (!estado.clientes.length || !estado.servicos.length) {
+      alert("Cadastre pelo menos 1 Cliente e 1 Serviço antes de agendar.");
+      return;
+    }
+    const dataAtual = document.getElementById("filtro-data").value;
+    abrirModal(`
+      <h2 class="font-bold text-lg">Novo Agendamento</h2>
+      <div class="space-y-3 text-sm">
+        <div><label class="block text-xs text-slate-500 mb-1">Data</label><input id="ag-data" type="date" value="${dataAtual}" class="w-full border rounded-xl p-2.5"></div>
+        <div><label class="block text-xs text-slate-500 mb-1">Hora de início</label><input id="ag-hora" type="time" value="09:00" class="w-full border rounded-xl p-2.5"></div>
+        <div><label class="block text-xs text-slate-500 mb-1">Cliente</label>
+          <select id="ag-cliente" class="w-full border rounded-xl p-2.5">
+            ${estado.clientes.map(c => `<option value="${c.id}">${c.nome}</option>`).join("")}
+          </select>
+        </div>
+        <div><label class="block text-xs text-slate-500 mb-1">Serviço</label>
+          <select id="ag-servico" class="w-full border rounded-xl p-2.5">
+            ${estado.servicos.map(s => `<option value="${s.id}">${s.nome} (${s.duracao} min - ${formatarMoeda(s.valor)})</option>`).join("")}
+          </select>
+        </div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="fecharModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 font-semibold text-sm">Cancelar</button>
+        <button onclick="salvarAgendamento()" class="flex-1 py-2.5 rounded-xl bg-pink-600 text-white font-semibold text-sm">Salvar</button>
+      </div>
+    `);
+  }
+
+  async function salvarAgendamento() {
+    const data = document.getElementById("ag-data").value;
+    const horaInicio = document.getElementById("ag-hora").value;
+    const cliente = estado.clientes.find(c => String(c.id) === document.getElementById("ag-cliente").value);
+    const servico = estado.servicos.find(s => String(s.id) === document.getElementById("ag-servico").value);
+    const horaFim = somarMinutos(horaInicio, servico.duracao);
+
+    // Verifica conflito de horário
+    const conflito = estado.agendamentos.find(a =>
+      String(a.data).startsWith(data) && (horaInicio < a.horaFim && horaFim > a.horaInicio)
+    );
+    if (conflito && !confirm(`Atenção: já existe "${conflito.clienteNome}" das ${conflito.horaInicio} às ${conflito.horaFim}. Deseja agendar mesmo assim?`)) {
+      return;
+    }
+
+    estado.agendamentos.push({
+      id: Date.now().toString(),
+      data, horaInicio, horaFim,
+      clienteId: cliente.id, clienteNome: cliente.nome, clienteTelefone: cliente.telefone,
+      servicoId: servico.id, servicoNome: servico.nome, duracao: servico.duracao, valor: servico.valor,
+      status: "Agendado", formaPagamento: ""
+    });
+    fecharModal();
+    renderAgenda();
+    await salvarAba("Agendamentos", estado.agendamentos);
+  }
+
+  function abrirModalPagamento(id) {
+    abrirModal(`
+      <h2 class="font-bold text-lg">Confirmar Pagamento</h2>
+      <p class="text-sm text-slate-500">Como a cliente realizou o pagamento?</p>
+      <div class="grid grid-cols-1 gap-2">
+        ${["Pix", "Dinheiro", "Cartão de Crédito", "Cartão de Débito"].map(f => `
+          <button onclick="concluirPagamento('${id}', '${f}')" class="w-full py-3 rounded-xl border border-pink-200 font-semibold text-slate-700 hover:bg-pink-50">${f}</button>
+        `).join("")}
+      </div>
+      <button onclick="fecharModal()" class="w-full py-2.5 rounded-xl bg-slate-100 font-semibold text-sm">Cancelar</button>
+    `);
+  }
+
+  async function concluirPagamento(id, forma) {
+    const item = estado.agendamentos.find(a => String(a.id) === String(id));
+    if (item) {
+      item.status = "Pago";
+      item.formaPagamento = forma;
+    }
+    fecharModal();
+    renderAgenda();
+    await salvarAba("Agendamentos", estado.agendamentos);
+  }
+
+  async function excluirAgendamento(id) {
+    if (!confirm("Remover este agendamento?")) return;
+    estado.agendamentos = estado.agendamentos.filter(a => String(a.id) !== String(id));
+    renderAgenda();
+    await salvarAba("Agendamentos", estado.agendamentos);
+  }
+
+  // --- SERVIÇOS ---
+  function renderServicos() {
+    const el = document.getElementById("lista-servicos");
+    if (!estado.servicos.length) {
+      el.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm bg-white rounded-2xl border border-pink-100">Nenhum serviço cadastrado.</div>`;
+      return;
+    }
+    el.innerHTML = estado.servicos.map(s => `
+      <div class="bg-white p-4 rounded-2xl border border-pink-100 flex justify-between items-center">
+        <div>
+          <h3 class="font-bold text-slate-800">${s.nome}</h3>
+          <p class="text-xs text-slate-500">${s.duracao} min • ${formatarMoeda(s.valor)}</p>
+        </div>
+        <button onclick="excluirServico('${s.id}')" class="text-slate-300 hover:text-red-500">✕</button>
+      </div>
+    `).join("");
+  }
+
+  function abrirModalServico() {
+    abrirModal(`
+      <h2 class="font-bold text-lg">Novo Serviço</h2>
+      <div class="space-y-3 text-sm">
+        <input id="srv-nome" placeholder="Nome (ex: Alongamento em Gel)" class="w-full border rounded-xl p-2.5">
+        <input id="srv-duracao" type="number" placeholder="Duração em minutos (ex: 120)" class="w-full border rounded-xl p-2.5">
+        <input id="srv-valor" type="number" step="0.01" placeholder="Valor em R$ (ex: 150)" class="w-full border rounded-xl p-2.5">
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="fecharModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 font-semibold text-sm">Cancelar</button>
+        <button onclick="salvarServico()" class="flex-1 py-2.5 rounded-xl bg-pink-600 text-white font-semibold text-sm">Salvar</button>
+      </div>
+    `);
+  }
+
+  async function salvarServico() {
+    const nome = document.getElementById("srv-nome").value.trim();
+    const duracao = Number(document.getElementById("srv-duracao").value);
+    const valor = Number(document.getElementById("srv-valor").value);
+    if (!nome || !duracao) return alert("Preencha nome e duração.");
+    estado.servicos.push({ id: Date.now().toString(), nome, duracao, valor });
+    fecharModal();
+    renderServicos();
+    await salvarAba("Servicos", estado.servicos);
+  }
+
+  async function excluirServico(id) {
+    if (!confirm("Excluir este serviço?")) return;
+    estado.servicos = estado.servicos.filter(s => String(s.id) !== String(id));
+    renderServicos();
+    await salvarAba("Servicos", estado.servicos);
+  }
+
+  // --- CLIENTES ---
+  function renderClientes() {
+    const busca = (document.getElementById("busca-cliente").value || "").toLowerCase();
+    const lista = estado.clientes.filter(c =>
+      c.nome.toLowerCase().includes(busca) || String(c.telefone).includes(busca)
+    );
+    const el = document.getElementById("lista-clientes");
+    if (!lista.length) {
+      el.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm bg-white rounded-2xl border border-pink-100">Nenhuma cliente encontrada.</div>`;
+      return;
+    }
+    el.innerHTML = lista.map(c => `
+      <div class="bg-white p-4 rounded-2xl border border-pink-100 flex justify-between items-start">
+        <div>
+          <h3 class="font-bold text-slate-800">${c.nome}</h3>
+          <p class="text-xs text-slate-500">${c.telefone || "Sem WhatsApp"}</p>
+          ${c.observacoes ? `<p class="text-xs text-pink-600 mt-1">${c.observacoes}</p>` : ""}
+        </div>
+        <button onclick="excluirCliente('${c.id}')" class="text-slate-300 hover:text-red-500">✕</button>
+      </div>
+    `).join("");
+  }
+
+  function abrirModalCliente() {
+    abrirModal(`
+      <h2 class="font-bold text-lg">Nova Cliente</h2>
+      <div class="space-y-3 text-sm">
+        <input id="cli-nome" placeholder="Nome completo" class="w-full border rounded-xl p-2.5">
+        <input id="cli-fone" type="tel" placeholder="WhatsApp com DDD (ex: 21999999999)" class="w-full border rounded-xl p-2.5">
+        <textarea id="cli-obs" placeholder="Observações (alergias, formato preferido...)" class="w-full border rounded-xl p-2.5"></textarea>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="fecharModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 font-semibold text-sm">Cancelar</button>
+        <button onclick="salvarCliente()" class="flex-1 py-2.5 rounded-xl bg-pink-600 text-white font-semibold text-sm">Salvar</button>
+      </div>
+    `);
+  }
+
+  async function salvarCliente() {
+    const nome = document.getElementById("cli-nome").value.trim();
+    const telefone = document.getElementById("cli-fone").value.trim();
+    const observacoes = document.getElementById("cli-obs").value.trim();
+    if (!nome) return alert("Informe o nome da cliente.");
+    estado.clientes.push({ id: Date.now().toString(), nome, telefone, observacoes });
+    fecharModal();
+    renderClientes();
+    await salvarAba("Clientes", estado.clientes);
+  }
+
+  async function excluirCliente(id) {
+    if (!confirm("Excluir esta cliente?")) return;
+    estado.clientes = estado.clientes.filter(c => String(c.id) !== String(id));
+    renderClientes();
+    await salvarAba("Clientes", estado.clientes);
+  }
+
+  // --- FINANCEIRO ---
+  function setPeriodoFin(p) {
+    periodoFin = p;
+    ["hoje", "semana", "mes"].forEach(id => {
+      const btn = document.getElementById("fin-" + id);
+      btn.classList.toggle("bg-pink-600", id === p);
+      btn.classList.toggle("text-white", id === p);
+      btn.classList.toggle("text-slate-600", id !== p);
+    });
+    renderFinanceiro();
+  }
+
+  function renderFinanceiro() {
+    const hoje = hojeISO();
+    const dHoje = new Date(hoje + "T12:00:00");
+    const pagos = estado.agendamentos.filter(a => {
+      if (a.status !== "Pago") return false;
+      const dataStr = String(a.data).split("T")[0];
+      if (periodoFin === "hoje") return dataStr === hoje;
+      if (periodoFin === "mes") return dataStr.slice(0, 7) === hoje.slice(0, 7);
+      const diff = (dHoje - new Date(dataStr + "T12:00:00")) / (1000 * 60 * 60 * 24);
+      return diff >= 0 && diff < 7;
+    });
+
+    const total = pagos.reduce((acc, a) => acc + Number(a.valor || 0), 0);
+    const ticket = pagos.length ? total / pagos.length : 0;
+
+    document.getElementById("fin-total").textContent = formatarMoeda(total);
+    document.getElementById("fin-qtd").textContent = `${pagos.length} atendimento(s)`;
+    document.getElementById("fin-ticket").textContent = `Ticket médio: ${formatarMoeda(ticket)}`;
+
+    const porForma = {};
+    pagos.forEach(a => {
+      const f = a.formaPagamento || "Outros";
+      porForma[f] = (porForma[f] || 0) + Number(a.valor || 0);
+    });
+
+    const elFormas = document.getElementById("fin-formas");
+    const chaves = Object.keys(porForma);
+    elFormas.innerHTML = chaves.length
+      ? chaves.map(f => `<div class="flex justify-between"><span>${f}</span><span class="font-bold">${formatarMoeda(porForma[f])}</span></div>`).join("")
+      : `<p class="text-slate-400 text-xs">Nenhum pagamento registrado neste período.</p>`;
+  }
+</script>
+</body>
+</html>
